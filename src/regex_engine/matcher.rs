@@ -4,13 +4,35 @@ pub fn match_pattern(input_line: &str, pattern: &str) -> bool {
     let tokens = tokenize(pattern);
     let input_chars: Vec<char> = input_line.chars().collect();
 
-    if let Some(Token::StartAnchor) = tokens.first() {
-        return match_from(&input_chars, &tokens[1..]);
+    let anchored_at_start = matches!(tokens.first(), Some(Token::StartAnchor));
+    let anchored_at_end = matches!(tokens.last(), Some(Token::EndAnchor));
+
+    let tokens = if anchored_at_start {
+        &tokens[1..]
+    } else {
+        &tokens[..]
+    };
+
+    if anchored_at_start {
+        if anchored_at_end {
+            return match_from(&input_chars, &tokens[..tokens.len() - 1])
+                && tokens.len() - 1 == input_chars.len();
+        } else {
+            return match_from(&input_chars, tokens);
+        }
     }
 
     for start in 0..=input_chars.len() {
-        if match_from(&input_chars[start..], &tokens) {
-            return true;
+        if anchored_at_end {
+            if match_from(&input_chars[start..], &tokens[..tokens.len() - 1]) {
+                if start + (tokens.len() - 1) == input_chars.len() {
+                    return true;
+                }
+            }
+        } else {
+            if match_from(&input_chars[start..], tokens) {
+                return true;
+            }
         }
     }
 
@@ -40,12 +62,27 @@ fn single_token_match(c: char, token: &Token) -> bool {
         Token::CharGroup(group) => group.contains(&c),
         Token::NegativeCharGroup(group) => !group.contains(&c),
         Token::StartAnchor => false,
+        Token::EndAnchor => false,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_end_anchor_match() {
+        assert!(match_pattern("hello", "hello$"));
+        assert!(match_pattern("abc123", "123$"));
+        assert!(!match_pattern("123 abc", "123$"));
+        assert!(match_pattern("abc$", r"abc\$"));
+    }
+
+    #[test]
+    fn test_combined_anchors() {
+        assert!(match_pattern("abc", "^abc$"));
+        assert!(!match_pattern(" abc ", "^abc$"));
+    }
 
     #[test]
     fn test_start_anchor_match() {

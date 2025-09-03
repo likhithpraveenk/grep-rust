@@ -1,6 +1,7 @@
 #[derive(Debug, PartialEq)]
 pub enum Token {
     StartAnchor,
+    EndAnchor,
     Literal(char),
     Digit,
     Word,
@@ -11,13 +12,11 @@ pub enum Token {
 pub fn tokenize(pattern: &str) -> Vec<Token> {
     let mut tokens = Vec::new();
     let mut chars = pattern.chars().peekable();
-    let mut is_first = true;
 
     while let Some(ch) = chars.next() {
         match ch {
-            '^' if is_first => {
-                tokens.push(Token::StartAnchor);
-            }
+            '^' => tokens.push(Token::StartAnchor),
+            '$' => tokens.push(Token::EndAnchor),
             '\\' => {
                 if let Some(next) = chars.next() {
                     match next {
@@ -58,8 +57,6 @@ pub fn tokenize(pattern: &str) -> Vec<Token> {
             }
             _ => tokens.push(Token::Literal(ch)),
         }
-
-        is_first = false;
     }
 
     tokens
