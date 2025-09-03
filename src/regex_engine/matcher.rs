@@ -39,19 +39,46 @@ pub fn match_pattern(input_line: &str, pattern: &str) -> bool {
     false
 }
 
-fn match_from(input_slice: &[char], tokens: &[Token]) -> bool {
-    if tokens.len() > input_slice.len() {
-        return false;
+fn match_from(input: &[char], tokens: &[Token]) -> bool {
+    if tokens.is_empty() {
+        return true;
     }
 
-    for (i, token) in tokens.iter().enumerate() {
-        let c = input_slice[i];
-        if !single_token_match(c, token) {
-            return false;
+    match &tokens[0] {
+        Token::Star(inner) => {
+            let rest = &tokens[1..];
+
+            let mut i = 0;
+            while i <= input.len() && (i == 0 || single_token_match(input[i - 1], inner)) {
+                if match_from(&input[i..], rest) {
+                    return true;
+                }
+                i += 1;
+            }
+            false
+        }
+        Token::Plus(inner) => {
+            let rest = &tokens[1..];
+            if input.is_empty() || !single_token_match(input[0], inner) {
+                return false;
+            }
+
+            let mut i = 1;
+            while i <= input.len() && (i == 1 || single_token_match(input[i - 1], inner)) {
+                if match_from(&input[i..], rest) {
+                    return true;
+                }
+                i += 1;
+            }
+            false
+        }
+        _ => {
+            if input.is_empty() || !single_token_match(input[0], &tokens[0]) {
+                return false;
+            }
+            match_from(&input[1..], &tokens[1..])
         }
     }
-
-    true
 }
 
 fn single_token_match(c: char, token: &Token) -> bool {
@@ -63,12 +90,34 @@ fn single_token_match(c: char, token: &Token) -> bool {
         Token::NegativeCharGroup(group) => !group.contains(&c),
         Token::StartAnchor => false,
         Token::EndAnchor => false,
+        Token::Star(inner) => single_token_match(c, inner),
+        Token::Plus(inner) => single_token_match(c, inner),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_star_quantifier() {
+        assert!(match_pattern("aaaab", "a*b"));
+        assert!(match_pattern("cb", "a*b"));
+        assert!(!match_pattern("c", "a*b"));
+    }
+
+    #[test]
+    fn test_plus_quantifier() {
+        assert!(match_pattern("aaaab", "a+b"));
+        assert!(match_pattern("ab", "a+b"));
+        assert!(!match_pattern("b", "a+b"));
+    }
+
+    #[test]
+    fn test_combined_star_plus() {
+        assert!(match_pattern("aaabbb", "a+b+"));
+        assert!(!match_pattern("aaac", "a+b+"));
+    }
 
     #[test]
     fn test_end_anchor_match() {

@@ -7,6 +7,8 @@ pub enum Token {
     Word,
     CharGroup(Vec<char>),
     NegativeCharGroup(Vec<char>),
+    Star(Box<Token>),
+    Plus(Box<Token>),
 }
 
 pub fn tokenize(pattern: &str) -> Vec<Token> {
@@ -15,6 +17,14 @@ pub fn tokenize(pattern: &str) -> Vec<Token> {
 
     while let Some(ch) = chars.next() {
         match ch {
+            '*' => {
+                let prev = tokens.pop().expect("'*' must follow a token");
+                tokens.push(Token::Star(Box::new(prev)));
+            }
+            '+' => {
+                let prev = tokens.pop().expect("'+' must follow a token");
+                tokens.push(Token::Plus(Box::new(prev)));
+            }
             '^' => tokens.push(Token::StartAnchor),
             '$' => tokens.push(Token::EndAnchor),
             '\\' => {
