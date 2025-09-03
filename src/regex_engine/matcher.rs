@@ -2,27 +2,58 @@ use super::tokenizer::{tokenize, Token};
 
 pub fn match_pattern(input_line: &str, pattern: &str) -> bool {
     let tokens = tokenize(pattern);
+    let input_chars: Vec<char> = input_line.chars().collect();
 
-    match tokens.as_slice() {
-        [Token::NegativeCharGroup(group)] => input_line.chars().any(|c| !group.contains(&c)),
+    for start in 0..=input_chars.len() {
+        if match_from(&input_chars[start..], &tokens) {
+            return true;
+        }
+    }
 
-        [Token::CharGroup(group)] => input_line.chars().any(|c| group.contains(&c)),
+    false
+}
 
-        [Token::Word] => input_line
-            .chars()
-            .any(|c| c.is_ascii_alphanumeric() || c == '_'),
+fn match_from(input_slice: &[char], tokens: &[Token]) -> bool {
+    if tokens.len() > input_slice.len() {
+        return false;
+    }
 
-        [Token::Digit] => input_line.chars().any(|c| c.is_ascii_digit()),
+    for (i, token) in tokens.iter().enumerate() {
+        let c = input_slice[i];
+        if !single_token_match(c, token) {
+            return false;
+        }
+    }
 
-        [Token::Literal(ch)] => input_line.contains(*ch),
+    true
+}
 
-        _ => panic!("Unhandled token sequence: {:?}", pattern),
+fn single_token_match(c: char, token: &Token) -> bool {
+    match token {
+        Token::Literal(ch) => c == *ch,
+        Token::Digit => c.is_ascii_digit(),
+        Token::Word => c.is_ascii_alphanumeric() || c == '_',
+        Token::CharGroup(group) => group.contains(&c),
+        Token::NegativeCharGroup(group) => !group.contains(&c),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_digits_then_word() {
+        assert!(match_pattern("10 apples", r"\d apple"));
+        assert!(!match_pattern("1 apple", r"\d\d\d apple"));
+        assert!(!match_pattern("1 dog", r"\d \w\w\ws"));
+    }
+
+    #[test]
+    fn test_within_larger_text() {
+        assert!(match_pattern("The 3 dogs ran fast", r"\d \w\w\ws"));
+        assert!(!match_pattern("The dogs ran fast", r"\d \w\w\ws"));
+    }
 
     #[test]
     fn test_negative_char_group_match() {
