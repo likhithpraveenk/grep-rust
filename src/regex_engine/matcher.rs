@@ -4,6 +4,10 @@ pub fn match_pattern(input_line: &str, pattern: &str) -> bool {
     let tokens = tokenize(pattern);
     let input_chars: Vec<char> = input_line.chars().collect();
 
+    if let Some(Token::StartAnchor) = tokens.first() {
+        return match_from(&input_chars, &tokens[1..]);
+    }
+
     for start in 0..=input_chars.len() {
         if match_from(&input_chars[start..], &tokens) {
             return true;
@@ -35,12 +39,21 @@ fn single_token_match(c: char, token: &Token) -> bool {
         Token::Word => c.is_ascii_alphanumeric() || c == '_',
         Token::CharGroup(group) => group.contains(&c),
         Token::NegativeCharGroup(group) => !group.contains(&c),
+        Token::StartAnchor => false,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_start_anchor_match() {
+        assert!(match_pattern("abc", r"^abc"));
+        assert!(match_pattern("abc def", r"^abc"));
+        assert!(!match_pattern("123 abc", r"^abc"));
+        assert!(match_pattern("^abc", r"\^abc"));
+    }
 
     #[test]
     fn test_digits_then_word() {
