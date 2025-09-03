@@ -9,14 +9,40 @@ pub enum Token {
     NegativeCharGroup(Vec<char>),
     Star(Box<Token>),
     Plus(Box<Token>),
+    Optional(Box<Token>),
+    Wildcard,
+    Group(Vec<Token>),
+    Alternation(Vec<Vec<Token>>),
 }
 
 pub fn tokenize(pattern: &str) -> Vec<Token> {
-    let mut tokens = Vec::new();
     let mut chars = pattern.chars().peekable();
+    return parse_sequence(&mut chars);
+}
+
+fn parse_sequence<I>(chars: &mut std::iter::Peekable<I>) -> Vec<Token>
+where
+    I: Iterator<Item = char>,
+{
+    let mut tokens = Vec::new();
+    let mut branches = Vec::new();
 
     while let Some(ch) = chars.next() {
         match ch {
+            ')' => break,
+            '(' => {
+                let group_tokens = parse_sequence(chars);
+                tokens.push(Token::Group(group_tokens));
+            }
+            '?' => {
+                let prev = tokens.pop().expect("'?' must follow a token");
+                tokens.push(Token::Optional(Box::new(prev)));
+            }
+            '.' => tokens.push(Token::Wildcard),
+            '|' => {
+                branches.push(tokens);
+                tokens = Vec::new();
+            }
             '*' => {
                 let prev = tokens.pop().expect("'*' must follow a token");
                 tokens.push(Token::Star(Box::new(prev)));
@@ -67,6 +93,11 @@ pub fn tokenize(pattern: &str) -> Vec<Token> {
             }
             _ => tokens.push(Token::Literal(ch)),
         }
+    }
+
+    if !branches.is_empty() {
+        branches.push(tokens);
+        return vec![Token::Alternation(branches)];
     }
 
     tokens

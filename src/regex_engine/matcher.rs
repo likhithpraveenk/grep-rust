@@ -45,6 +45,36 @@ fn match_from(input: &[char], tokens: &[Token]) -> bool {
     }
 
     match &tokens[0] {
+        Token::Group(inner) => {
+            for i in 0..=input.len() {
+                if match_from(&input[..i], inner) {
+                    return match_from(&input[i..], &tokens[1..]);
+                }
+            }
+            false
+        }
+        Token::Alternation(branches) => {
+            for branch in branches {
+                for i in 0..=input.len() {
+                    if match_from(&input[0..i], branch) && match_from(&input[i..], &tokens[1..]) {
+                        return true;
+                    }
+                }
+            }
+            false
+        }
+        Token::Optional(token) => {
+            let rest = &tokens[1..];
+
+            if match_from(input, rest) {
+                return true;
+            }
+
+            if !input.is_empty() && single_token_match(input[0], token) {
+                return match_from(&input[1..], rest);
+            }
+            false
+        }
         Token::Star(inner) => {
             let rest = &tokens[1..];
 
@@ -88,16 +118,43 @@ fn single_token_match(c: char, token: &Token) -> bool {
         Token::Word => c.is_ascii_alphanumeric() || c == '_',
         Token::CharGroup(group) => group.contains(&c),
         Token::NegativeCharGroup(group) => !group.contains(&c),
-        Token::StartAnchor => false,
-        Token::EndAnchor => false,
         Token::Star(inner) => single_token_match(c, inner),
         Token::Plus(inner) => single_token_match(c, inner),
+        Token::Wildcard => true,
+        _ => false,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_optional() {
+        assert!(match_pattern("a", "a?"));
+        assert!(match_pattern("", "a?"));
+    }
+
+    #[test]
+    fn test_wildcard() {
+        assert!(match_pattern("cat", "c.t"));
+        assert!(match_pattern("cot", "c.t"));
+        assert!(!match_pattern("ct", "c.t"));
+    }
+
+    #[test]
+    fn test_alternation() {
+        assert!(match_pattern("cat", "cat|dog"));
+        assert!(match_pattern("dog", "cat|dog"));
+        assert!(!match_pattern("cow", "cat|dog"));
+    }
+
+    #[test]
+    fn test_group_and_alternation() {
+        assert!(match_pattern("abe", "(ab|cd)e"));
+        assert!(match_pattern("cde", "(ab|cd)e"));
+        assert!(!match_pattern("ace", "(ab|cd)e"));
+    }
 
     #[test]
     fn test_star_quantifier() {
