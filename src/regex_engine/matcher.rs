@@ -4,6 +4,8 @@ pub fn match_pattern(input_line: &str, pattern: &str) -> bool {
     let tokens = tokenize(pattern);
 
     match tokens.as_slice() {
+        [Token::NegativeCharGroup(group)] => input_line.chars().any(|c| !group.contains(&c)),
+
         [Token::CharGroup(group)] => input_line.chars().any(|c| group.contains(&c)),
 
         [Token::Word] => input_line
@@ -21,6 +23,14 @@ pub fn match_pattern(input_line: &str, pattern: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_negative_char_group_match() {
+        assert!(match_pattern("cat", "[^abc]"));
+        assert!(!match_pattern("cab", "[^abc]"));
+        assert!(!match_pattern("", "[^abc]"));
+        assert!(match_pattern("!", "[^abc]"));
+    }
 
     #[test]
     fn test_char_group_match() {
