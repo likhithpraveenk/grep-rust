@@ -15,7 +15,7 @@ fn main() {
 
     io::stdin().read_line(&mut input_line).unwrap();
 
-    if match_pattern(&input_line.trim_end(), &pattern) {
+    if match_pattern(&input_line, &pattern).unwrap() {
         process::exit(0)
     } else {
         process::exit(1)
